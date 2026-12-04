@@ -68,8 +68,10 @@ PKG_PATH | -:
 
 --timeout:
   Determines how long the command should run before exiting. This deadline will
-  be enforced regardless of the value of the --poll-until flag. The default is
-  to wait forever.
+  be enforced regardless of the value of the --poll-until flag. If the deadline
+  is reached before all resources reach the status set by --poll-until, the
+  command exits with an error. With --poll-until=forever, reaching the deadline
+  is not an error. The default is to wait forever.
   
 --inv-type:
   Ways to get the inventory information. Must be one of the following:

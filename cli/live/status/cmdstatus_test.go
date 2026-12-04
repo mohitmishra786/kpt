@@ -1,4 +1,4 @@
-// Copyright 2022 The kpt Authors
+// Copyright 2022-2026 The kpt Authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -208,6 +208,43 @@ foo/statefulset.apps/default/bar is NotFound: notFound
 foo/deployment.apps/default/foo is NotFound: notFound
 `,
 		},
+		"timeout before all current": {
+			pollUntil: "current",
+			printer:   "events",
+			timeout:   time.Second,
+			kptfileInv: &kptfilev1.Inventory{
+				Name:        "foo",
+				Namespace:   "default",
+				InventoryID: "test",
+			},
+			inventory: []object.ObjMetadata{
+				depObject,
+				stsObject,
+			},
+			events: []pollevent.Event{
+				{
+					Type: pollevent.ResourceUpdateEvent,
+					Resource: &pollevent.ResourceStatus{
+						Identifier: stsObject,
+						Status:     status.CurrentStatus,
+						Message:    "current",
+					},
+				},
+				{
+					Type: pollevent.ResourceUpdateEvent,
+					Resource: &pollevent.ResourceStatus{
+						Identifier: depObject,
+						Status:     status.InProgressStatus,
+						Message:    "inProgress",
+					},
+				},
+			},
+			expectedErrMsg: `timed out after 1s waiting for all resources to reach the "current" status`,
+			expectedOutput: `
+foo/statefulset.apps/default/bar is Current: current
+foo/deployment.apps/default/foo is InProgress: inProgress
+`,
+		},
 		"forever with timeout": {
 			pollUntil: "forever",
 			printer:   "events",
@@ -282,6 +319,7 @@ foo/deployment.apps/default/foo is InProgress: inProgress
 			}
 			runner.Command.SetArgs(args)
 			runner.Command.SetOut(&outBuf)
+			runner.Command.SilenceUsage = true
 			err := runner.Command.Execute()
 
 			if tc.expectedErrMsg != "" {
@@ -289,6 +327,9 @@ foo/deployment.apps/default/foo is InProgress: inProgress
 					t.FailNow()
 				}
 				assert.Contains(t, err.Error(), tc.expectedErrMsg)
+				if tc.expectedOutput != "" {
+					assert.Equal(t, strings.TrimSpace(tc.expectedOutput), strings.TrimSpace(outBuf.String()))
+				}
 				return
 			}
 
